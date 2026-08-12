@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Preços de Imóveis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+            font-size: 28px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .api-status {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .api-status.online {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #28a745;
+        }
+        
+        .api-status.offline {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #dc3545;
+        }
+        
+        #resultado {
+            margin-top: 30px;
+            padding: 25px;
+            border-radius: 12px;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .resultado-sucesso {
+            background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+            border: 3px solid #28a745;
+        }
+        
+        .resultado-erro {
+            background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
+            border: 3px solid #dc3545;
+        }
+        
+        .preco-titulo {
+            font-size: 18px;
+            color: #555;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .preco-valor {
+            font-size: 42px;
+            font-weight: bold;
+            color: #28a745;
+            text-align: center;
+            margin: 15px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .info-item {
+            margin: 10px 0;
+            padding: 8px;
+            background: rgba(255,255,255,0.7);
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        .loading {
+            text-align: center;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .loading.ativo {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .erro-texto {
+            color: #721c24;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 Calcule o valor do seu imóvel</h1>
+        
+        <div id="apiStatus" class="api-status offline">
+            Verificando API...
+        </div>
+        
+        <form id="imovelForm">
+            <div class="form-group">
+                <label for="area">Área (m²):</label>
+                <input type="number" id="area" step="0.1" min="1" required value="100">
+            </div>
+            
+            <div class="form-group">
+                <label for="quartos">Quartos:</label>
+                <input type="number" id="quartos" min="1" max="10" required value="2">
+            </div>
+            
+            <div class="form-group">
+                <label for="banheiros">Banheiros:</label>
+                <input type="number" id="banheiros" min="1" max="10" required value="2">
+            </div>
+            
+            <div class="form-group">
+                <label for="garagem">Vagas de Garagem:</label>
+                <input type="number" id="garagem" min="0" max="10" required value="1">
+            </div>
+            
+            <div class="form-group">
+                <label for="idade">Idade (anos):</label>
+                <input type="number" id="idade" min="0" max="100" required value="17">
+            </div>
+            
+            <div class="form-group">
+                <label for="localizacao">Localização:</label>
+                <select id="localizacao" required>
+                    <option value="centro">Centro</option>
+                    <option value="bairro">Bairro</option>
+                    <option value="periferia">Periferia</option>
+                </select>
+            </div>
+            
+            <button type="submit" id="btnCalcular">Calcular Preço</button>
+        </form>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="color: #667eea; font-weight: 600;">Calculando...</p>
+        </div>
+        
+        <div id="resultado"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        
+        // Verificar API ao carregar página
+        async function verificarAPI() {
+            const statusDiv = document.getElementById('apiStatus');
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                
+                if (data.modelo_carregado) {
+                    statusDiv.className = 'api-status online';
+                    statusDiv.innerHTML = `✅ API Online - Modelo: ${data.modelo_nome}`;
+                } else {
+                    statusDiv.className = 'api-status offline';
+                    statusDiv.innerHTML = '⚠️ API Online mas modelo não carregado';
+                }
+            } catch (error) {
+                statusDiv.className = 'api-status offline';
+                statusDiv.innerHTML = '❌ API Offline - Execute: python src/api.py';
+                console.error('Erro ao verificar API:', error);
+            }
+        }
+        
+        // Formatar valor como moeda brasileira
+        function formatarMoeda(valor) {
+            return new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(valor);
+        }
+        
+        // Mostrar resultado na tela
+        function mostrarResultado(tipo, conteudo) {
+            const divResultado = document.getElementById('resultado');
+            divResultado.className = tipo === 'sucesso' ? 'resultado-sucesso' : 'resultado-erro';
+            divResultado.innerHTML = conteudo;
+            divResultado.style.display = 'block';
+            
+            // Scroll suave até o resultado
+            divResultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        
+        // Handler do formulário
+        document.getElementById('imovelForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            console.log('=== INÍCIO DA PREDIÇÃO ===');
+            
+            // Elementos
+            const btnCalcular = document.getElementById('btnCalcular');
+            const loading = document.getElementById('loading');
+            const resultado = document.getElementById('resultado');
+            
+            // Resetar e preparar UI
+            btnCalcular.disabled = true;
+            btnCalcular.textContent = 'Calculando...';
+            loading.classList.add('ativo');
+            resultado.style.display = 'none';
+            
+            // Coletar dados do formulário
+            const dados = {
+                area_m2: parseFloat(document.getElementById('area').value),
+                quartos: parseInt(document.getElementById('quartos').value),
+                banheiros: parseInt(document.getElementById('banheiros').value),
+                vagas_garagem: parseInt(document.getElementById('garagem').value),
+                idade_anos: parseInt(document.getElementById('idade').value),
+                localizacao: document.getElementById('localizacao').value
+            };
+            
+            console.log('📤 Dados enviados:', dados);
+            
+            try {
+                // Fazer requisição
+                const response = await fetch(`${API_URL}/predict`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(dados)
+                });
+                
+                console.log('📥 Status HTTP:', response.status);
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    console.error('❌ Erro da API:', errorData);
+                    throw new Error(errorData.detail || `Erro HTTP ${response.status}`);
+                }
+                
+                const resposta = await response.json();
+                console.log('✅ Resposta da API:', resposta);
+                
+                // Montar HTML do resultado
+                const htmlSucesso = `
+                    <div class="preco-titulo">💰 Valor Estimado do Imóvel</div>
+                    <div class="preco-valor">${formatarMoeda(resposta.preco_predito)}</div>
+                    <div class="info-item">
+                        <strong>📊 Confiança:</strong> ${resposta.confianca}
+                    </div>
+                    <div class="info-item">
+                        <strong>🤖 Modelo:</strong> ${resposta.modelo_usado}
+                    </div>
+                    <div class="info-item">
+                        <strong>📍 Localização:</strong> ${dados.localizacao.charAt(0).toUpperCase() + dados.localizacao.slice(1)}
+                    </div>
+                    <div class="info-item">
+                        <strong>📐 Área:</strong> ${dados.area_m2}m² | 
+                        <strong>🛏️</strong> ${dados.quartos} quartos | 
+                        <strong>🚿</strong> ${dados.banheiros} banheiros
+                    </div>
+                    <div class="info-item" style="font-size: 12px; color: #666; margin-top: 15px; text-align: center;">
+                        ⏰ ${new Date(resposta.timestamp).toLocaleString('pt-BR')}
+                    </div>
+                `;
+                
+                mostrarResultado('sucesso', htmlSucesso);
+                console.log('✅ Resultado mostrado na tela!');
+                
+            } catch (error) {
+                console.error('❌ ERRO:', error);
+                
+                const htmlErro = `
+                    <div class="preco-titulo" style="color: #721c24;">❌ Erro ao Calcular</div>
+                    <div class="erro-texto">
+                        <p style="margin: 15px 0;"><strong>Não foi possível calcular o preço do imóvel.</strong></p>
+                        <p style="margin: 10px 0;"><strong>Erro:</strong> ${error.message}</p>
+                        <hr style="margin: 15px 0; border: none; border-top: 1px solid #ccc;">
+                        <p style="margin: 10px 0; font-size: 13px;"><strong>Possíveis causas:</strong></p>
+                        <ul style="margin: 10px 0 10px 20px; font-size: 13px;">
+                            <li>API não está respondendo</li>
+                            <li>Modelo não foi carregado corretamente</li>
+                            <li>Dados inválidos no formulário</li>
+                            <li>Problema de conexão de rede</li>
+                        </ul>
+                        <p style="margin: 15px 0 0 0; font-size: 13px;">
+                            💡 Tente recarregar a página ou reiniciar a API.
+                        </p>
+                    </div>
+                `;
+                
+                mostrarResultado('erro', htmlErro);
+            } finally {
+                // Restaurar UI
+                btnCalcular.disabled = false;
+                btnCalcular.textContent = 'Calcular Preço';
+                loading.classList.remove('ativo');
+                console.log('=== FIM DA PREDIÇÃO ===\n');
+            }
+        });
+        
+        // Verificar API ao carregar
+        verificarAPI();
+        
+        console.log('✅ Script carregado com sucesso!');
+        console.log('📍 API configurada em:', API_URL);
+    </script>
+</body>
+</html>

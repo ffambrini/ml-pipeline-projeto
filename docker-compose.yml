@@ -1,0 +1,13 @@
+services:
+  ml-api:
+    build: .
+    container_name: ml_pipeline_api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./logs:/app/logs
+    environment:
+      - PYTHONPATH=/app
+    restart: unless-stopped
